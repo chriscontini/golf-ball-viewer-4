@@ -8,12 +8,6 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
-// Props interface for the ModelViewer component.
-interface ModelViewerProps {
-  onFileUpload: (file: File) => void;
-  uploadedTexture: string | null;
-}
-
 // A simple GLSL shader to apply a vignette effect, darkening the corners of the screen.
 const VignetteShader = {
   uniforms: { tDiffuse: { value: null }, offset: { value: 0.3 }, darkness: { value: 0.8 }, },
@@ -33,9 +27,7 @@ const ColorGradingShader = {
  * It handles model loading, studio lighting, post-processing, and dynamic texture application
  * from either a URL parameter or a user file upload.
  */
-const ModelViewer: React.FC<ModelViewerProps> = ({
-  uploadedTexture
-}) => {
+const ModelViewer: React.FC = () => {
   // React refs to hold references to the DOM mount point and Three.js objects.
   const mountRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene>();
@@ -269,47 +261,6 @@ const ModelViewer: React.FC<ModelViewerProps> = ({
       // Note: Disposing geometries, materials, and textures should be done here for a complete cleanup.
     };
   }, []); // The empty dependency array ensures this effect runs only once.
-
-  // Effect hook to handle texture updates from the parent component (e.g., from a user file upload).
-  useEffect(() => {
-    if (uploadedTexture && equatorMaterialRef.current && textureLoaderRef.current) {
-      const textureLoader = textureLoaderRef.current;
-      const equatorMaterial = equatorMaterialRef.current;
-      
-      // Revoke the old object URL to prevent memory leaks.
-      if (textureUrlRef.current) {
-        URL.revokeObjectURL(textureUrlRef.current);
-      }
-      textureUrlRef.current = uploadedTexture;
-
-      // Load the new texture from the blob URL.
-      textureLoader.load(uploadedTexture, (texture) => {
-        // Safety check: if another texture was uploaded before this one finished loading, ignore this one.
-        if (textureUrlRef.current !== uploadedTexture) {
-          texture.dispose();
-          return;
-        }
-
-        // Dispose of the old texture map to free up GPU memory.
-        if (equatorMaterial.map) {
-          equatorMaterial.map.dispose();
-        }
-        
-        // Configure and apply the new texture.
-        texture.flipY = false;
-        texture.wrapS = THREE.ClampToEdgeWrapping;
-        texture.wrapT = THREE.ClampToEdgeWrapping;
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.generateMipmaps = true;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.anisotropy = rendererRef.current?.capabilities.getMaxAnisotropy() || 1;
-        
-        equatorMaterial.map = texture;
-        equatorMaterial.needsUpdate = true; // Tell Three.js to update the material.
-      });
-    }
-  }, [uploadedTexture]); // This effect re-runs whenever the `uploadedTexture` prop changes.
 
   return (
     // The div that will contain the Three.js canvas.
